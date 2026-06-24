@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Date Calculator</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: Arial, sans-serif; background: #f0f4f8; display: flex; justify-content: center; padding: 40px 16px; }
+  .card { background: white; border-radius: 12px; padding: 32px; width: 100%; max-width: 480px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); }
+  h1 { font-size: 1.4rem; color: #1a202c; margin-bottom: 24px; text-align: center; }
+  label { display: block; font-size: 0.85rem; color: #4a5568; margin-bottom: 4px; margin-top: 16px; font-weight: 600; }
+  input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e0; border-radius: 8px; font-size: 1rem; }
+  input:focus { outline: none; border-color: #4299e1; }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  .btn { width: 100%; margin-top: 24px; padding: 12px; background: #4299e1; color: white; border: none; border-radius: 8px; font-size: 1rem; cursor: pointer; font-weight: 600; }
+  .btn:hover { background: #3182ce; }
+  .day-hint { font-size: 0.82rem; margin-top: 5px; color: #2b6cb0; font-weight: 600; min-height: 1.2em; }
+  .result { margin-top: 24px; padding: 20px; border-radius: 10px; background: #ebf8ff; border: 1px solid #bee3f8; display: none; }
+  .result-date { font-size: 1.6rem; font-weight: 700; color: #2b6cb0; }
+  .result-day { font-size: 1rem; color: #4a5568; margin-top: 4px; }
+  .badge { display: inline-block; margin-top: 8px; padding: 4px 10px; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+  .badge-warn { background: #fed7d7; color: #c53030; }
+  .badge-ok { background: #c6f6d5; color: #276749; }
+  .note { font-size: 0.78rem; color: #718096; margin-top: 6px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h1>📅 Date Calculator (SG)</h1>
+
+  <label>Start Date</label>
+  <input type="date" id="startDate">
+  <div class="day-hint" id="startDayHint"></div>
+
+  <div class="row">
+    <div>
+      <label>Months to Add</label>
+      <input type="number" id="months" value="0" min="0">
+    </div>
+    <div>
+      <label>Weeks to Add</label>
+      <input type="number" id="weeks" value="0" min="0">
+    </div>
+  </div>
+
+  <button class="btn" onclick="calculate()">Calculate</button>
+
+  <div class="result" id="result">
+    <div class="result-date" id="resDate"></div>
+    <div class="result-day" id="resDay"></div>
+    <div id="startStatus"></div>
+    <div id="resBadge"></div>
+    <div class="note" id="resNote"></div>
+  </div>
+</div>
+
+<script>
+const SG_HOLIDAYS = new Set([
+  "2024-01-01","2024-02-10","2024-02-11","2024-03-29","2024-04-10",
+  "2024-05-01","2024-05-22","2024-05-23","2024-06-17","2024-08-09",
+  "2024-10-31","2024-12-25",
+  "2025-01-01","2025-01-29","2025-01-30","2025-03-31","2025-04-18",
+  "2025-05-01","2025-05-12","2025-06-07","2025-08-09","2025-10-20",
+  "2025-10-21","2025-12-25",
+  "2026-01-01","2026-02-17","2026-02-18","2026-04-03","2026-05-01",
+  "2026-05-27","2026-06-15","2026-08-10","2026-11-09","2026-12-25"
+]);
+
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+
+function fmt(date) {
+  return `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,'0')}-${String(date.getDate()).padStart(2,'0')}`;
+}
+function isHoliday(date) { return SG_HOLIDAYS.has(fmt(date)); }
+function isWeekend(date) { return date.getDay() === 0 || date.getDay() === 6; }
+function isNonWorkingDay(date) { return isWeekend(date) || isHoliday(date); }
+function displayDate(date) {
+  return date.toLocaleDateString('en-SG', { day:'2-digit', month:'long', year:'numeric' });
+}
+
+// Show day of week as soon as a date is picked
+document.getElementById('startDate').addEventListener('change', function() {
+  const hint = document.getElementById('startDayHint');
+  if (!this.value) { hint.textContent = ''; return; }
+  const d = new Date(this.value + "T00:00:00");
+  const extras = [];
+  if (isHoliday(d)) extras.push('Public Holiday');
+  else if (isWeekend(d)) extras.push('Weekend');
+  hint.textContent = DAYS[d.getDay()] + (extras.length ? ` · ⚠️ ${extras[0]}` : '');
+});
+
+function calculate() {
+  const startVal = document.getElementById('startDate').value;
+  if (!startVal) { alert('Please select a start date.'); return; }
+
+  const months = parseInt(document.getElementById('months').value) || 0;
+  const weeks  = parseInt(document.getElementById('weeks').value)  || 0;
+
+  const start = new Date(startVal + "T00:00:00");
+  const startIsNonWorking = isNonWorkingDay(start);
+  const startReason = isHoliday(start) ? 'Public Holiday' : isWeekend(start) ? 'Weekend' : null;
+
+  let result = new Date(start);
+  result.setMonth(result.getMonth() + months);
+  result.setDate(result.getDate() + (weeks * 7));
+  result.setDate(result.getDate() - 1); // always minus 1 day
+
+  document.getElementById('result').style.display = 'block';
+  document.getElementById('resDate').textContent = displayDate(result);
+  document.getElementById('resDay').textContent = `Day of week: ${DAYS[result.getDay()]}`;
+
+  document.getElementById('startStatus').innerHTML = startIsNonWorking
+    ? `<span class="badge badge-warn">⚠️ Start date is a ${startReason}</span>`
+    : `<span class="badge badge-ok">✅ Start date is a working day</span>`;
+
+  const resultNonWorking = isNonWorkingDay(result);
+  document.getElementById('resBadge').innerHTML = resultNonWorking
+    ? `<span class="badge badge-warn">⚠️ Result falls on a ${isHoliday(result) ? 'Public Holiday' : 'Weekend'}</span>`
+    : `<span class="badge badge-ok">✅ Result is a working day</span>`;
+
+  document.getElementById('resNote').textContent = `Added: ${months} month(s) + ${weeks} week(s) · minus 1 day`;
+}
+
+// Init with today
+const todayInput = document.getElementById('startDate');
+todayInput.value = new Date().toISOString().split('T')[0];
+todayInput.dispatchEvent(new Event('change'));
+</script>
+</body>
+</html>
